@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Infinite MUD</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            background-color: #f8f9fa;
+            font-family: 'Arial', sans-serif;
+            padding-bottom: 200px; /* Space for fixed inventory */
+        }
+        .navbar-brand {
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+        .scene-container {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            padding: 2rem;
+            margin: 2rem 0;
+        }
+        .side-panel {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            padding: 1.5rem;
+            margin: 2rem 0;
+            height: fit-content;
+            position: sticky;
+            top: 2rem;
+        }
+        #sceneImage {
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+        }
+        #description {
+            font-size: 1.1rem;
+            line-height: 1.6;
+            margin-bottom: 1.5rem;
+        }
+        .command-form {
+            display: flex;
+            gap: 0.5rem;
+        }
+        .speak-section {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 1rem;
+            border-left: 4px solid #17a2b8;
+        }
+        .speak-section .command-form {
+            margin-top: 0.5rem;
+        }
+        .speak-section .form-control {
+            font-size: 0.9rem;
+        }
+        .speak-section .btn {
+            font-size: 0.9rem;
+            padding: 0.375rem 0.75rem;
+        }
+        .nav-actions .btn {
+            margin-right: 0.5rem;
+        }
+        
+        /* Fixed Bottom Inventory */
+        .inventory-section-fixed {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: white;
+            border-top: 3px solid #ffc107;
+            box-shadow: 0 -4px 12px rgba(0,0,0,0.1);
+            padding: 1rem 0;
+            z-index: 1000;
+            max-height: 180px;
+            overflow-y: auto;
+        }
+        
+        /* Player Stats */
+        .player-stats {
+            background: #f8f9fa;
+            border-radius: 6px;
+            padding: 0.75rem;
+            font-size: 0.85rem;
+        }
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.5rem;
+            padding: 0.25rem 0;
+            border-bottom: 1px solid #e9ecef;
+        }
+        .stat-item:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+        }
+        .stat-label {
+            font-weight: 600;
+            color: #495057;
+        }
+        .stat-value {
+            font-weight: bold;
+            color: #007bff;
+        }
+        .stat-value.health {
+            color: #28a745;
+        }
+        .stat-value.position {
+            color: #6f42c1;
+        }
+        .stat-value.level {
+            color: #fd7e14;
+        }
+        
+        /* Item and NPC Cards */
+        .item-card, .npc-card, .inventory-card {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 0.75rem;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            margin-bottom: 0.5rem;
+        }
+        .item-card:hover, .npc-card:hover, .inventory-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            border-color: #007bff;
+        }
+        .item-card {
+            border-left: 4px solid #007bff;
+        }
+        .npc-card {
+            border-left: 4px solid #28a745;
+        }
+        .inventory-card {
+            border-left: 4px solid #ffc107;
+        }
+        .item-name, .npc-name, .inventory-name {
+            font-weight: bold;
+            margin-bottom: 0.25rem;
+            font-size: 0.9rem;
+        }
+        .item-description, .npc-description, .inventory-description {
+            font-size: 0.8rem;
+            color: #6c757d;
+            margin-bottom: 0.5rem;
+        }
+        .pickup-btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            cursor: pointer;
+        }
+        .pickup-btn:hover {
+            background: #0056b3;
+        }
+        .talk-btn {
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            cursor: pointer;
+        }
+        .talk-btn:hover {
+            background: #1e7e34;
+        }
+        .empty-message {
+            color: #6c757d;
+            font-style: italic;
+            text-align: center;
+            padding: 0.5rem;
+            font-size: 0.9rem;
+        }
+        
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            .side-panel {
+                position: static;
+                margin-top: 1rem;
+            }
+            body {
+                padding-bottom: 150px;
+            }
+            .inventory-section-fixed {
+                max-height: 150px;
+            }
+        }
+        
+        /* Character Cards */
+        .character-card {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .character-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            border-color: #007bff;
+        }
+        .character-card.selected {
+            border-color: #28a745;
+            background: #d4edda;
+        }
+        .character-name {
+            font-weight: bold;
+            font-size: 1.1rem;
+            margin-bottom: 0.5rem;
+        }
+        .character-details {
+            font-size: 0.9rem;
+            color: #6c757d;
+            margin-bottom: 0.5rem;
+        }
+        .character-description {
+            font-size: 0.8rem;
+            color: #495057;
+            font-style: italic;
+        }
+        
+        /* Modal Enhancements */
+        .modal-body {
+            max-height: 70vh;
+            overflow-y: auto;
+        }
+        .form-control:focus, .form-select:focus {
+            border-color: #007bff;
+            box-shadow: 0 0 0 0.2rem rgba(0,123,255,0.25);
+        }
+    </style>
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js"></script>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="#">Infinite MUD</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <div class="nav-actions ms-auto">
+                    <button class="btn btn-outline-light" onclick="handleCommand('north')">North</button>
+                    <button class="btn btn-outline-light" onclick="handleCommand('south')">South</button>
+                    <button class="btn btn-outline-light" onclick="handleCommand('east')">East</button>
+                    <button class="btn btn-outline-light" onclick="handleCommand('west')">West</button>
+                    <button class="btn btn-outline-light" onclick="showAccountModal()">
+                        <i class="fas fa-user"></i> Account
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+    
+    <!-- Account Modal -->
+    <div class="modal fade" id="accountModal" tabindex="-1" aria-labelledby="accountModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="accountModalLabel">Account Management</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <!-- Login Form -->
+                    <div id="loginForm">
+                        <h6 class="mb-3">Login to Your Account</h6>
+                        <div class="mb-3">
+                            <label for="loginUsername" class="form-label">Username</label>
+                            <input type="text" class="form-control" id="loginUsername" placeholder="Enter username">
+                        </div>
+                        <div class="mb-3">
+                            <label for="loginCode" class="form-label">4-Digit Code</label>
+                            <input type="password" class="form-control" id="loginCode" placeholder="Enter 4-digit code" maxlength="4">
+                        </div>
+                        <button type="button" class="btn btn-primary" onclick="login()">Login</button>
+                        <button type="button" class="btn btn-link" onclick="showCreateAccount()">Create New Account</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="clearUsernameBtn" onclick="clearSavedUsernameAndRefresh()" style="display: none;">
+                            <i class="fas fa-times"></i> Clear Saved Username
+                        </button>
+                    </div>
+                    
+                    <!-- Create Account Form -->
+                    <div id="createAccountForm" style="display: none;">
+                        <h6 class="mb-3">Create New Account</h6>
+                        <div class="mb-3">
+                            <label for="newUsername" class="form-label">Username</label>
+                            <input type="text" class="form-control" id="newUsername" placeholder="Choose a username">
+                        </div>
+                        <div class="mb-3">
+                            <label for="newCode" class="form-label">4-Digit Code</label>
+                            <input type="password" class="form-control" id="newCode" placeholder="Choose a 4-digit code" maxlength="4">
+                        </div>
+                        <button type="button" class="btn btn-success" onclick="createAccount()">Create Account</button>
+                        <button type="button" class="btn btn-link" onclick="showLogin()">Back to Login</button>
+                    </div>
+                    
+                    <!-- Character Selection -->
+                    <div id="characterSelection">
+                        <h6 class="mb-3">Select Your Character</h6>
+                        <div id="characterList" class="mb-3"></div>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-success" onclick="showCreateCharacter()">
+                                <i class="fas fa-plus"></i> Create New Character
+                            </button>
+                            <button type="button" class="btn btn-warning" onclick="showChangePasscode()">
+                                <i class="fas fa-key"></i> Change Passcode
+                            </button>
+                            <button type="button" class="btn btn-danger" onclick="logout()">
+                                <i class="fas fa-sign-out-alt"></i> Logout
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Change Passcode Form -->
+                    <div id="changePasscodeForm" style="display: none;">
+                        <h6 class="mb-3">Change Your Passcode</h6>
+                        <div class="mb-3">
+                            <label for="currentCode" class="form-label">Current 4-Digit Code</label>
+                            <input type="password" class="form-control" id="currentCode" placeholder="Enter current code" maxlength="4">
+                        </div>
+                        <div class="mb-3">
+                            <label for="newCode1" class="form-label">New 4-Digit Code</label>
+                            <input type="password" class="form-control" id="newCode1" placeholder="Enter new code" maxlength="4">
+                        </div>
+                        <div class="mb-3">
+                            <label for="newCode2" class="form-label">Confirm New Code</label>
+                            <input type="password" class="form-control" id="newCode2" placeholder="Confirm new code" maxlength="4">
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-primary" onclick="changePasscode()">
+                                <i class="fas fa-save"></i> Update Passcode
+                            </button>
+                            <button type="button" class="btn btn-secondary" onclick="showCharacterSelection()">
+                                <i class="fas fa-arrow-left"></i> Back
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Create Character Form -->
+                    <div id="createCharacterForm" style="display: none;">
+                        <h6 class="mb-3">Create New Character</h6>
+                        <div class="mb-3">
+                            <label for="charName" class="form-label">Character Name</label>
+                            <input type="text" class="form-control" id="charName" placeholder="Enter character name">
+                        </div>
+                        <div class="mb-3">
+                            <label for="charGender" class="form-label">Gender</label>
+                            <select class="form-select" id="charGender">
+                                <option value="male">Male</option>
+                                <option value="female">Female</option>
+                                <option value="non-binary">Non-binary</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="charRace" class="form-label">Race</label>
+                            <select class="form-select" id="charRace">
+                                <option value="human">Human</option>
+                                <option value="elf">Elf</option>
+                                <option value="orc">Orc</option>
+                                <option value="ogre">Ogre</option>
+                                <option value="halfling">Halfling</option>
+                                <option value="giant">Giant</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="charDescription" class="form-label">Appearance Description</label>
+                            <textarea class="form-control" id="charDescription" rows="3" placeholder="Character description will be generated automatically..." readonly></textarea>
+                        </div>
+                        <button type="button" class="btn btn-success" onclick="createCharacter()">Create Character</button>
+                        <button type="button" class="btn btn-secondary" onclick="showCharacterSelection()">Back to Characters</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="container-fluid">
+        <div class="row">
+            <!-- Left Column: Scene and Description -->
+            <div class="col-md-8">
+                <div class="scene-container">
+                    <img id="sceneImage" alt="Scene Image">
+                    <div id="description" class="mt-3"></div>
+                </div>
+            </div>
+            
+            <!-- Right Column: Items and NPCs -->
+            <div class="col-md-4">
+                <div class="side-panel">
+                    <!-- Speak Command Section -->
+                    <div class="speak-section mb-4">
+                        <h5 class="text-info mb-3">
+                            <i class="fas fa-microphone"></i> Say Something Out Loud
+                        </h5>
+                        <div class="command-form">
+                            <input id="command" type="text" class="form-control" placeholder="Say something out loud...">
+                            <button id="submit" class="btn btn-primary">Speak</button>
+                        </div>
+                    </div>
+                    
+                    <!-- Items Section -->
+                    <div class="items-section mb-4">
+                        <h5 class="text-primary mb-3">
+                            <i class="fas fa-box-open"></i> Items in this area
+                        </h5>
+                        <div id="itemsContainer" class="row g-2">
+                            <!-- Items will be dynamically populated here -->
+                        </div>
+                    </div>
+                    
+                    <!-- NPCs Section -->
+                    <div class="npcs-section">
+                        <h5 class="text-success mb-3">
+                            <i class="fas fa-users"></i> NPCs in this area
+                        </h5>
+                        <div id="npcsContainer" class="row g-2">
+                            <!-- NPCs will be dynamically populated here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Fixed Bottom Inventory Section -->
+    <div class="inventory-section-fixed">
+        <div class="container-fluid">
+            <div class="row">
+                <!-- Player Stats Column -->
+                <div class="col-md-3">
+                    <h6 class="text-info mb-2">
+                        <i class="fas fa-user"></i> Player Stats
+                    </h6>
+                    <div id="playerStats" class="player-stats">
+                        <!-- Player stats will be dynamically populated here -->
+                    </div>
+                </div>
+                
+                <!-- Inventory Column -->
+                <div class="col-md-9">
+                    <h5 class="text-warning mb-3">
+                        <i class="fas fa-backpack"></i> Your Inventory
+                    </h5>
+                    <div id="inventoryContainer" class="row g-2">
+                        <!-- Inventory items will be dynamically populated here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+    <script src="js/game.js"></script>
+</body>
+</html>
